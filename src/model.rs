@@ -439,6 +439,51 @@ pub struct GuardrailConfig {
     pub hooks: crate::dispatch::HookTable,
     #[serde(default)]
     pub private_terms: PrivateTerms,
+    #[serde(default)]
+    pub pipeline_lock: PipelineLock,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PipelineLock {
+    #[serde(default)]
+    pub enable: bool,
+    #[serde(default)]
+    pub repos: Vec<String>,
+    #[serde(default = "pipeline_surfaces")]
+    pub surfaces: Vec<String>,
+    #[serde(default = "pipeline_locks")]
+    pub locks: Vec<String>,
+    #[serde(default)]
+    pub reference: Option<String>,
+}
+
+fn pipeline_surfaces() -> Vec<String> {
+    vec![
+        r"^\.github/workflows/[^/]+\.ya?ml$".to_owned(),
+        r"(^|/)action\.ya?ml$".to_owned(),
+    ]
+}
+
+fn pipeline_locks() -> Vec<String> {
+    vec![
+        r"(^|/)tests?/".to_owned(),
+        r"(^|/)checks?/".to_owned(),
+        r"[._-]test\.[^/]+$".to_owned(),
+        r"\.cases\.tsv$".to_owned(),
+    ]
+}
+
+impl Default for PipelineLock {
+    fn default() -> Self {
+        Self {
+            enable: false,
+            repos: Vec::new(),
+            surfaces: pipeline_surfaces(),
+            locks: pipeline_locks(),
+            reference: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

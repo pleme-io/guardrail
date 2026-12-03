@@ -166,10 +166,21 @@ let
         }
       ];
     };
+    pipelineLock = {
+      enable = true;
+      repos = [ "^acme/actions$" ];
+      surfaces = [ "(^|/)action\\.ya?ml$" ];
+      locks = [ "\\.test\\.[^/]+$" ];
+      reference = "fixture/rule.md";
+    };
     hooks = {
       PreToolUse = [
         {
           action = "check";
+          matcher = "Bash";
+        }
+        {
+          action = "pipelineLock";
           matcher = "Bash";
         }
         {
@@ -251,6 +262,7 @@ let
     remoteShell = keysOf r.yaml.lexicon.extraRemoteShells;
     privateTerms = builtins.attrNames r.yaml.privateTerms;
     visibilityFile = keysOf r.yaml.privateTerms.visibilityFiles;
+    pipelineLock = builtins.attrNames r.yaml.pipelineLock;
     actions = lib.unique (lib.concatMap (map (a: a.action)) (lib.attrValues r.yaml.hooks));
   };
 
@@ -267,6 +279,7 @@ let
     remoteShell = builtins.attrNames t.remoteShell;
     privateTerms = builtins.attrNames t.privateTerms;
     visibilityFile = builtins.attrNames t.visibilityFile;
+    pipelineLock = builtins.attrNames t.pipelineLock;
     inherit (t) actions;
   };
 

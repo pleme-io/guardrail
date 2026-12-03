@@ -211,6 +211,34 @@ let
     };
   };
 
+  pipelineLock = {
+    enable = mkOption {
+      type = types.bool;
+      default = false;
+      description = "Run the pipelineLock action; off by default, and with no repos it never blocks.";
+    };
+    repos = strList "Regexes on the repo's `origin` as `owner/name`; a commit in a matching repo that stages a surface must say `Red: class <path>`, `Red: bug <path>` or `Red: none`.";
+    surfaces = mkOption {
+      type = types.listOf types.str;
+      default = [
+        "^\\.github/workflows/[^/]+\\.ya?ml$"
+        "(^|/)action\\.ya?ml$"
+      ];
+      description = "Regexes on repo-relative paths that are pipeline surfaces.";
+    };
+    locks = mkOption {
+      type = types.listOf types.str;
+      default = [
+        "(^|/)tests?/"
+        "(^|/)checks?/"
+        "[._-]test\\.[^/]+$"
+        "\\.cases\\.tsv$"
+      ];
+      description = "Regexes on repo-relative paths that are tests or gates; the path after `Red: class` or `Red: bug` must match one and be staged.";
+    };
+    reference = nullStr "Where the rule is written, appended to the block message.";
+  };
+
   actions = [
     "check"
     "inputLimit"
@@ -220,6 +248,7 @@ let
     "genLockTie"
     "generatedTree"
     "privateTermsGate"
+    "pipelineLock"
     "react"
     "exec"
   ];
@@ -305,6 +334,7 @@ let
     prefilter = prefilter;
     lexicon = lexicon;
     privateTerms = privateTerms;
+    pipelineLock = pipelineLock;
     hooks = mkOption {
       type = types.submodule {
         options = lib.listToAttrs (
@@ -362,6 +392,7 @@ in
     remoteShell
     privateTerms
     visibilityFile
+    pipelineLock
     actions
     config
     ;

@@ -56,6 +56,8 @@ enum Command {
     GeneratedTree,
     /// `PreToolUse` for Bash, Write and Edit: block a commit, push or write that carries a configured private term into a public repo.
     PrivateTermsGate,
+    /// `PreToolUse` for Bash: block a `git commit` in a configured repo that changes a workflow or action.yml without saying which kind of red it fixes and which staged test or gate locks it.
+    PipelineLock,
     /// Run the actions configured under `hooks.<EVENT>` in guardrail.yaml; silent when there are none.
     Hook {
         /// Claude Code hook event name, e.g. `PreToolUse` or `Stop`.
@@ -92,6 +94,7 @@ fn main() -> Result<()> {
         Command::GenLockTie => cmd_gen_lock_tie(),
         Command::GeneratedTree => cmd_generated_tree(),
         Command::PrivateTermsGate => cmd_private_terms_gate(),
+        Command::PipelineLock => cmd_pipeline_lock(),
         Command::InputLimit => cmd_input_limit(),
         Command::Hook { event } => cmd_hook(&event),
     }
@@ -314,6 +317,7 @@ impl Builtins for CliBuiltins {
             Builtin::GenLockTie => block(Ok(guardrail::genlock::block(input))),
             Builtin::GeneratedTree => block(Ok(guardrail::generated::block(input))),
             Builtin::PrivateTermsGate => block(private_terms_block(input)),
+            Builtin::PipelineLock => block(pipeline_lock_block(input)),
         }
     }
 }
@@ -342,6 +346,19 @@ fn private_terms_block(input: &hook::HookInput) -> Result<Option<(String, String
 fn cmd_private_terms_gate() -> Result<()> {
     let input = hook::parse_stdin().context("reading hook input")?;
     if let Some((rule, message)) = private_terms_block(&input)? {
+        emit_block(&rule, &message);
+    }
+    Ok(())
+}
+
+fn pipeline_lock_block(input: &hook::HookInput) -> Result<Option<(String, String)>> {
+    let config = config::load_user_config(&config::config_path())?;
+    Ok(guardrail::pipelinelock::block(&config.pipeline_lock, input))
+}
+
+fn cmd_pipeline_lock() -> Result<()> {
+    let input = hook::parse_stdin().context("reading hook input")?;
+    if let Some((rule, message)) = pipeline_lock_block(&input)? {
         emit_block(&rule, &message);
     }
     Ok(())

@@ -291,6 +291,35 @@ The terms belong in private configuration only: a public file that lists them
 publishes them. Any read failure (no repo, no remote, an unreadable file)
 passes.
 
+### Pipeline lock
+
+`pipelineLock` (a `PreToolUse` action for `Bash`, also `guardrail
+pipeline-lock`) makes a commit that changes a pipeline surface say what kind of
+change it is. In a repo whose `origin` slug matches `repos`, a `git commit`
+that stages a path matching `surfaces` (default: workflows and `action.yml`)
+needs one line in its message:
+
+| Line | Meaning | Passes when |
+| --- | --- | --- |
+| `Red: class <path>` | a pipeline class, fixed where it is declared and locked by a gate | the path is staged and matches `locks` |
+| `Red: bug <path>` | a real bug, fixed with a test that fails without the fix | the path is staged and matches `locks` |
+| `Red: none` | the change fixes no red | always |
+
+The message is read from the command (`-m`, a heredoc), a `-F` file, a `-C`
+or `-c` commit, or `HEAD` for `--amend` with no new message. Staged paths are
+the index, plus the work tree's tracked changes for `-a`.
+
+```yaml
+pipelineLock:
+  enable: true
+  repos: ['^acme/(actions|flows)$']
+  locks: ['(^|/)tests?/', '[._-]test\.[^/]+$', '\.cases\.tsv$', '^tools/']
+  reference: docs/pipeline-reds.md
+```
+
+It is off by default, and with no `repos` it never blocks. Any read failure
+passes.
+
 ---
 
 ## Performance

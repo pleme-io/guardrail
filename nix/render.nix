@@ -62,6 +62,7 @@ let
       lexicon
       privateTerms
       ;
+    pipelineLock = prune cfg.pipelineLock;
     extraRules = map renderRule cfg.extraRules;
   }
   // lib.optionalAttrs (hooks != { }) { hooks = lib.mapAttrs (_: map renderAction) hooks; };

@@ -26,6 +26,10 @@
       ];
       tool = substrate.rust.tool {
         src = ./.;
+        tests.cargo = {
+          nativeBuildInputs = [ "git" ];
+          runs = [ { args = [ "--release" ]; } ];
+        };
         module = {
           description = "guardrail — defensive guardrails for AI coding agents";
           hmNamespace = "blackmatter.components.claude";

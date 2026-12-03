@@ -11,6 +11,7 @@ pub mod journal;
 pub mod lexicon;
 pub mod limits;
 pub mod model;
+pub mod pipelinelock;
 pub mod privateterms;
 pub mod production;
 pub mod react;

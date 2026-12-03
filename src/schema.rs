@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::dispatch::Builtin;
 use crate::model::{
-    ChangeWindow, ExampleCall, GuardrailConfig, PrefilterOverrides, PrivateTerms, Rule,
+    ChangeWindow, ExampleCall, GuardrailConfig, PrefilterOverrides, PipelineLock, PrivateTerms, Rule,
     RuleExamples, ToolInputLimit, VisibilityFile,
 };
 
@@ -81,6 +81,7 @@ pub fn schema() -> Value {
         "remoteShell": names_of::<crate::lexicon::RemoteShell>(),
         "privateTerms": names_of::<PrivateTerms>(),
         "visibilityFile": names_of::<VisibilityFile>(),
+        "pipelineLock": names_of::<PipelineLock>(),
         "actions": actions,
     })
 }
@@ -153,7 +154,8 @@ mod tests {
         assert!(keys.contains(&"extraRules"));
         assert!(keys.contains(&"changeWindowFiles"));
         assert!(keys.contains(&"lexicon"));
-        assert_eq!(keys.len(), 10);
+        assert!(keys.contains(&"pipelineLock"));
+        assert_eq!(keys.len(), 11);
     }
 
     #[test]
@@ -181,6 +183,7 @@ mod tests {
                 "genLockTie",
                 "generatedTree",
                 "privateTermsGate",
+                "pipelineLock",
                 "react",
                 "exec"
             ])

@@ -46,6 +46,7 @@ pub enum Builtin {
     GenLockTie,
     GeneratedTree,
     PrivateTermsGate,
+    PipelineLock,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,6 +84,10 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         matcher: Option<String>,
     },
+    PipelineLock {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        matcher: Option<String>,
+    },
     React {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         matcher: Option<String>,
@@ -117,6 +122,7 @@ impl Action {
             | Self::GenLockTie { matcher }
             | Self::GeneratedTree { matcher }
             | Self::PrivateTermsGate { matcher }
+            | Self::PipelineLock { matcher }
             | Self::React { matcher, .. }
             | Self::Exec { matcher, .. } => matcher.as_deref(),
         }
@@ -133,6 +139,7 @@ impl Action {
             Self::GenLockTie { .. } => Some(Builtin::GenLockTie),
             Self::GeneratedTree { .. } => Some(Builtin::GeneratedTree),
             Self::PrivateTermsGate { .. } => Some(Builtin::PrivateTermsGate),
+            Self::PipelineLock { .. } => Some(Builtin::PipelineLock),
             Self::React { .. } | Self::Exec { .. } => None,
         }
     }
@@ -426,7 +433,7 @@ pub fn validate(table: &HookTable) -> Vec<String> {
                 ActionEntry::Valid(a) => a,
                 ActionEntry::Invalid(raw) => {
                     failures.push(format!(
-                        "{at}: not a valid action (one of check, inputLimit, searchNudge, searchAdvise, mintAdvise, genLockTie, generatedTree, privateTermsGate, react, exec with a command): {}",
+                        "{at}: not a valid action (one of check, inputLimit, searchNudge, searchAdvise, mintAdvise, genLockTie, generatedTree, privateTermsGate, pipelineLock, react, exec with a command): {}",
                         serde_json::to_string(raw).unwrap_or_default()
                     ));
                     continue;
@@ -550,6 +557,7 @@ mod tests {
             ("genLockTie", Builtin::GenLockTie),
             ("generatedTree", Builtin::GeneratedTree),
             ("privateTermsGate", Builtin::PrivateTermsGate),
+            ("pipelineLock", Builtin::PipelineLock),
         ] {
             let rec = Recorder::new(|_| Outcome::Pass);
             let t = table(&format!("PreToolUse:\n  - action: {name}"));
