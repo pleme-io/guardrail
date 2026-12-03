@@ -456,6 +456,24 @@ pub struct PipelineLock {
     pub locks: Vec<String>,
     #[serde(default)]
     pub reference: Option<String>,
+    #[serde(default)]
+    pub tree_gates: Vec<TreeGate>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TreeGate {
+    pub name: String,
+    pub repos: Vec<String>,
+    pub program: String,
+    pub paths: Vec<String>,
+    #[serde(default = "tree_gate_command")]
+    pub command: Vec<String>,
+    pub refuse: String,
+}
+
+fn tree_gate_command() -> Vec<String> {
+    vec!["blue".to_owned(), "run".to_owned()]
 }
 
 fn pipeline_surfaces() -> Vec<String> {
@@ -482,6 +500,7 @@ impl Default for PipelineLock {
             surfaces: pipeline_surfaces(),
             locks: pipeline_locks(),
             reference: None,
+            tree_gates: Vec::new(),
         }
     }
 }

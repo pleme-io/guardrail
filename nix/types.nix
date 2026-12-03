@@ -211,6 +211,37 @@ let
     };
   };
 
+  treeGate = {
+    name = mkOption {
+      type = types.str;
+      description = "Gate name, shown when it refuses a commit.";
+    };
+    repos = mkOption {
+      type = types.nonEmptyListOf types.str;
+      description = "Regexes on the repo's `origin` as `owner/name` where the gate runs.";
+    };
+    program = mkOption {
+      type = types.str;
+      description = "The gate program, relative to the repo top; a repo without it skips the gate.";
+    };
+    paths = mkOption {
+      type = types.nonEmptyListOf types.str;
+      description = "Regexes on repo-relative paths: a commit staging one runs the gate, and every tracked match is exported to the tree the gate reads ($INPUT_ROOT).";
+    };
+    command = mkOption {
+      type = types.nonEmptyListOf types.str;
+      default = [
+        "blue"
+        "run"
+      ];
+      description = "argv that runs the program; the program path is appended.";
+    };
+    refuse = mkOption {
+      type = types.str;
+      description = "Regex on the gate's output lines; a failing run blocks only when a line matches, and the block names those lines.";
+    };
+  };
+
   pipelineLock = {
     enable = mkOption {
       type = types.bool;
@@ -237,6 +268,11 @@ let
       description = "Regexes on repo-relative paths that are tests or gates; the path after `Red: class` or `Red: bug` must match one and be staged.";
     };
     reference = nullStr "Where the rule is written, appended to the block message.";
+    treeGates = mkOption {
+      type = types.listOf (types.submodule { options = treeGate; });
+      default = [ ];
+      description = "Programs run on the tree a commit would make (the index, the work tree for -a); a refusal blocks the commit whatever its Red: line says.";
+    };
   };
 
   actions = [
@@ -393,6 +429,7 @@ in
     privateTerms
     visibilityFile
     pipelineLock
+    treeGate
     actions
     config
     ;

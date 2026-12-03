@@ -1,13 +1,15 @@
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::LazyLock;
+use std::time::{Duration, Instant};
 
 use regex::Regex;
 
 use crate::genlock::parse_commit;
 use crate::gitcall::{self, git_text};
 use crate::hook::HookInput;
-use crate::model::PipelineLock;
+use crate::model::{PipelineLock, TreeGate};
 use crate::privateterms::slug_of;
 
 pub const RULE: &str = "pipeline-red-kind";
@@ -107,7 +109,9 @@ pub fn judge(cfg: &PipelineLock, staged: &BTreeSet<String>, message: &str) -> Ve
         match &claim.path {
             None => problems.push(format!("`Red: {kind}` names no path")),
             Some(p) if !staged.contains(p) => {
-                problems.push(format!("`Red: {kind} {p}`: {p} is not staged in this commit"));
+                problems.push(format!(
+                    "`Red: {kind} {p}`: {p} is not staged in this commit"
+                ));
             }
             Some(p) if !any(&lock_res, p) => problems.push(format!(
                 "`Red: {kind} {p}`: {p} is not a test or gate file (pipelineLock.locks)"
@@ -131,9 +135,15 @@ fn lines(text: Option<String>) -> Option<BTreeSet<String>> {
 
 #[must_use]
 pub fn staged(top: &Path, all: bool) -> Option<BTreeSet<String>> {
-    let mut paths = lines(git_text(top, &["diff", "--cached", "--name-only", "--no-renames"]))?;
+    let mut paths = lines(git_text(
+        top,
+        &["diff", "--cached", "--name-only", "--no-renames"],
+    ))?;
     if all {
-        paths.extend(lines(git_text(top, &["diff", "--name-only", "--no-renames"]))?);
+        paths.extend(lines(git_text(
+            top,
+            &["diff", "--name-only", "--no-renames"],
+        ))?);
     }
     Some(paths)
 }
@@ -165,14 +175,107 @@ fn message(top: &Path, dir: &Path, command: &str, args: &str) -> String {
     text
 }
 
-fn in_scope(cfg: &PipelineLock, top: &Path) -> bool {
-    let repos = compile(&cfg.repos);
-    if repos.is_empty() {
-        return false;
+fn in_scope(repos: &[String], slug: &str) -> bool {
+    any(&compile(repos), slug)
+}
+
+const GATE_TIMEOUT: Duration = Duration::from_secs(30);
+
+struct Scratch(PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
-    git_text(top, &["remote", "get-url", "origin"])
-        .and_then(|url| slug_of(&url))
-        .is_some_and(|slug| any(&repos, &slug))
+}
+
+fn scratch() -> Option<Scratch> {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "guardrail-tree-gate-{}-{nanos}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(dir.join("tree")).ok()?;
+    Some(Scratch(dir))
+}
+
+fn export(top: &Path, files: &[String], all: bool, into: &Path) -> Option<()> {
+    if all {
+        for f in files {
+            let to = into.join(f);
+            std::fs::create_dir_all(to.parent()?).ok()?;
+            if top.join(f).is_file() {
+                std::fs::copy(top.join(f), to).ok()?;
+            }
+        }
+        return Some(());
+    }
+    let prefix = format!("{}/", into.display());
+    let mut args = vec!["checkout-index", "-f", "--prefix", prefix.as_str(), "--"];
+    args.extend(files.iter().map(String::as_str));
+    gitcall::git(top, &args).map(|_| ())
+}
+
+fn run_program(gate: &TreeGate, top: &Path, scratch: &Path) -> Option<(bool, String)> {
+    let (program, args) = gate.command.split_first()?;
+    let mut child = Command::new(program)
+        .args(args)
+        .arg(top.join(&gate.program))
+        .current_dir(top)
+        .env("INPUT_ROOT", scratch.join("tree"))
+        .env("GITHUB_OUTPUT", scratch.join("output"))
+        .env("GITHUB_STEP_SUMMARY", scratch.join("summary"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(
+            std::fs::File::create(scratch.join("stdout")).ok()?,
+        ))
+        .stderr(Stdio::from(
+            std::fs::File::create(scratch.join("stderr")).ok()?,
+        ))
+        .spawn()
+        .ok()?;
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().ok()? {
+            break status;
+        }
+        if start.elapsed() > GATE_TIMEOUT {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let out = std::fs::read_to_string(scratch.join("stdout")).unwrap_or_default()
+        + &std::fs::read_to_string(scratch.join("stderr")).unwrap_or_default();
+    Some((status.success(), out))
+}
+
+#[must_use]
+pub fn tree_gate(
+    gate: &TreeGate,
+    top: &Path,
+    staged: &BTreeSet<String>,
+    all: bool,
+) -> Option<String> {
+    let paths = compile(&gate.paths);
+    if !staged.iter().any(|p| any(&paths, p)) || !top.join(&gate.program).is_file() {
+        return None;
+    }
+    let refuse = Regex::new(&gate.refuse).ok()?;
+    let tracked = lines(git_text(top, &["ls-files"]))?;
+    let files: Vec<String> = tracked.iter().filter(|p| any(&paths, p)).cloned().collect();
+    let scratch = scratch()?;
+    export(top, &files, all, &scratch.0.join("tree"))?;
+    let (ok, out) = run_program(gate, top, &scratch.0)?;
+    if ok {
+        return None;
+    }
+    let found: Vec<&str> = out.lines().filter(|l| refuse.is_match(l)).collect();
+    (!found.is_empty()).then(|| found.join("; "))
 }
 
 fn reference(cfg: &PipelineLock) -> String {
@@ -191,10 +294,34 @@ pub fn block(cfg: &PipelineLock, input: &HookInput) -> Option<(String, String)> 
     let call = parse_commit(command)?;
     let dir = gitcall::dir(input.cwd.as_deref(), &call.call);
     let top = gitcall::toplevel(&dir)?;
-    if !in_scope(cfg, &top) {
+    let slug = slug_of(&git_text(&top, &["remote", "get-url", "origin"])?)?;
+    let gates: Vec<&TreeGate> = cfg
+        .tree_gates
+        .iter()
+        .filter(|g| in_scope(&g.repos, &slug))
+        .collect();
+    let claims_apply = in_scope(&cfg.repos, &slug);
+    if gates.is_empty() && !claims_apply {
         return None;
     }
     let staged = staged(&top, call.all)?;
+    for gate in gates {
+        if let Some(found) = tree_gate(gate, &top, &staged, call.all) {
+            return Some((
+                RULE.to_string(),
+                format!(
+                    "{} refuses the tree this commit would make: {found}. Fix the cause it names, never by hand-patching around the gate, and run `{} {}` until it passes.{}",
+                    gate.name,
+                    gate.command.join(" "),
+                    gate.program,
+                    reference(cfg)
+                ),
+            ));
+        }
+    }
+    if !claims_apply {
+        return None;
+    }
     let text = message(&top, &dir, command, &call.call.args);
     match judge(cfg, &staged, &text) {
         Verdict::Pass => None,
@@ -239,7 +366,12 @@ mod tests {
         sh(d, &["init", "-q"]);
         sh(
             d,
-            &["remote", "add", "origin", &format!("git@github.com:{slug}.git")],
+            &[
+                "remote",
+                "add",
+                "origin",
+                &format!("git@github.com:{slug}.git"),
+            ],
         );
         write(d, "nix-setup/action.yml", "name: nix-setup\n");
         write(d, "nix-setup/run.tlisp", "(run)\n");
@@ -312,9 +444,7 @@ mod tests {
         )
         .expect("blocks");
         assert!(msg.contains("is not a test or gate file"), "{msg}");
-        assert!(
-            run(&t, "git commit -m 'nix-setup: call no tatara-script step'").is_some()
-        );
+        assert!(run(&t, "git commit -m 'nix-setup: call no tatara-script step'").is_some());
     }
 
     #[test]
@@ -341,8 +471,11 @@ mod tests {
     fn a_named_test_that_is_not_staged_is_refused() {
         let t = repo("acme/actions");
         change(&t, &["nix-setup/action.yml"]);
-        let (_, msg) = run(&t, "git commit -m 'x' -m 'Red: bug nix-setup/run.test.tlisp'")
-            .expect("blocks");
+        let (_, msg) = run(
+            &t,
+            "git commit -m 'x' -m 'Red: bug nix-setup/run.test.tlisp'",
+        )
+        .expect("blocks");
         assert!(msg.contains("is not staged"), "{msg}");
         let (_, msg) = run(&t, "git commit -m 'x' -m 'Red: bug'").expect("blocks");
         assert!(msg.contains("names no path"), "{msg}");
@@ -352,7 +485,13 @@ mod tests {
     fn red_none_passes_and_a_commit_with_no_surface_needs_no_kind() {
         let t = repo("acme/actions");
         change(&t, &["tatara-script/action.yml"]);
-        assert_eq!(run(&t, "git commit -m 'tatara-script: new input' -m 'Red: none'"), None);
+        assert_eq!(
+            run(
+                &t,
+                "git commit -m 'tatara-script: new input' -m 'Red: none'"
+            ),
+            None
+        );
         let t = repo("acme/actions");
         change(&t, &["README.md", "nix-setup/run.tlisp"]);
         assert_eq!(run(&t, "git commit -m 'docs'"), None);
@@ -361,9 +500,15 @@ mod tests {
     #[test]
     fn a_workflow_locked_by_its_case_table_passes() {
         let t = repo("acme/flows");
-        change(&t, &[".github/workflows/x.yml", ".github/workflows/x.cases.tsv"]);
+        change(
+            &t,
+            &[".github/workflows/x.yml", ".github/workflows/x.cases.tsv"],
+        );
         assert_eq!(
-            run(&t, "git commit -m 'x: a job' -m 'Red: class ./.github/workflows/x.cases.tsv'"),
+            run(
+                &t,
+                "git commit -m 'x: a job' -m 'Red: class ./.github/workflows/x.cases.tsv'"
+            ),
             None
         );
         assert!(run(&t, "git commit -m 'x: a job'").is_some());
@@ -399,7 +544,11 @@ mod tests {
         assert_eq!(run(&t, "git commit -F msg.txt"), None);
         assert!(run(&t, "git commit -F absent.txt").is_some());
         sh(t.path(), &["commit", "-qm", "base\n\nRed: none"]);
-        write(t.path(), "nix-setup/action.yml", "name: nix-setup\nsteps: 2\n");
+        write(
+            t.path(),
+            "nix-setup/action.yml",
+            "name: nix-setup\nsteps: 2\n",
+        );
         sh(t.path(), &["add", "nix-setup/action.yml"]);
         assert_eq!(run(&t, "git commit --amend --no-edit"), None);
         assert!(run(&t, "git commit --amend -m 'new subject'").is_some());
@@ -421,6 +570,103 @@ mod tests {
         assert_eq!(run(&t, "echo git commit -m x"), None);
     }
 
+    fn gated() -> PipelineLock {
+        PipelineLock {
+            tree_gates: vec![TreeGate {
+                name: "graph-gate".into(),
+                repos: vec![r"^acme/actions$".into()],
+                program: "graph/run.b".into(),
+                paths: vec![r"(^|/)action\.ya?ml$".into()],
+                command: vec![
+                    "sh".into(),
+                    "-c".into(),
+                    "if grep -rq 'uses: ./loop' \"$INPUT_ROOT\"; then echo 'CYCLE a → loop → a'; exit 1; fi; if grep -rq crash \"$INPUT_ROOT\"; then echo boom; exit 1; fi; test -f \"$INPUT_ROOT/nix-setup/action.yml\"".into(),
+                    "gate".into(),
+                ],
+                refuse: "^(CYCLE|TOO DEEP) ".into(),
+            }],
+            ..cfg()
+        }
+    }
+
+    fn gate_repo(slug: &str) -> tempfile::TempDir {
+        let t = repo(slug);
+        write(t.path(), "graph/run.b", "main\n");
+        sh(t.path(), &["add", "-A"]);
+        sh(t.path(), &["commit", "-qm", "gate"]);
+        t
+    }
+
+    fn stage(t: &tempfile::TempDir, path: &str, body: &str) {
+        write(t.path(), path, body);
+        sh(t.path(), &["add", path]);
+    }
+
+    #[test]
+    fn a_staged_cycle_is_refused_by_the_tree_gate_even_with_red_none() {
+        let t = gate_repo("acme/actions");
+        stage(&t, "nix-setup/action.yml", "steps:\n  - uses: ./loop\n");
+        let (rule, msg) =
+            block(&gated(), &input(t.path(), "git commit -m x -m 'Red: none'")).expect("blocks");
+        assert_eq!(rule, RULE);
+        assert!(msg.contains("graph-gate refuses"), "{msg}");
+        assert!(msg.contains("CYCLE a → loop → a"), "{msg}");
+    }
+
+    #[test]
+    fn the_tree_gate_reads_the_index_and_the_work_tree_only_for_all() {
+        let t = gate_repo("acme/actions");
+        write(
+            t.path(),
+            "nix-setup/action.yml",
+            "steps:\n  - uses: ./loop\n",
+        );
+        stage(&t, "tatara-script/action.yml", "steps: []\n");
+        let cmd = "git commit -m x -m 'Red: none'";
+        assert_eq!(block(&gated(), &input(t.path(), cmd)), None);
+        let all = "git commit -a -m x -m 'Red: none'";
+        assert!(block(&gated(), &input(t.path(), all)).is_some());
+    }
+
+    #[test]
+    fn a_gate_failure_that_names_no_refusal_passes() {
+        let t = gate_repo("acme/actions");
+        stage(&t, "nix-setup/action.yml", "crash\n");
+        assert_eq!(
+            block(&gated(), &input(t.path(), "git commit -m x -m 'Red: none'")),
+            None
+        );
+    }
+
+    #[test]
+    fn the_tree_gate_skips_a_repo_without_its_program_or_out_of_its_scope() {
+        let t = repo("acme/actions");
+        stage(&t, "nix-setup/action.yml", "steps:\n  - uses: ./loop\n");
+        assert_eq!(
+            block(&gated(), &input(t.path(), "git commit -m x -m 'Red: none'")),
+            None
+        );
+        let t = gate_repo("acme/flows");
+        stage(&t, "nix-setup/action.yml", "steps:\n  - uses: ./loop\n");
+        assert_eq!(
+            block(&gated(), &input(t.path(), "git commit -m x -m 'Red: none'")),
+            None
+        );
+    }
+
+    #[test]
+    fn a_tree_gate_alone_runs_where_the_kind_line_is_not_required() {
+        let t = gate_repo("acme/actions");
+        stage(&t, "nix-setup/action.yml", "steps:\n  - uses: ./loop\n");
+        let only = PipelineLock {
+            repos: Vec::new(),
+            ..gated()
+        };
+        assert!(block(&only, &input(t.path(), "git commit -m x")).is_some());
+        stage(&t, "nix-setup/action.yml", "steps: []\n");
+        assert_eq!(block(&only, &input(t.path(), "git commit -m x")), None);
+    }
+
     #[test]
     fn claims_parse_kind_and_path() {
         assert_eq!(
@@ -438,6 +684,9 @@ mod tests {
         );
         assert!(claims("Redo: class x").is_empty());
         assert!(claims("Red: maybe x").is_empty());
-        assert_eq!(claims("-m \"Red: bug a/b.test.b\"")[0].path.as_deref(), Some("a/b.test.b"));
+        assert_eq!(
+            claims("-m \"Red: bug a/b.test.b\"")[0].path.as_deref(),
+            Some("a/b.test.b")
+        );
     }
 }

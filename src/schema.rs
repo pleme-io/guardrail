@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::dispatch::Builtin;
 use crate::model::{
-    ChangeWindow, ExampleCall, GuardrailConfig, PrefilterOverrides, PipelineLock, PrivateTerms, Rule,
-    RuleExamples, ToolInputLimit, VisibilityFile,
+    ChangeWindow, ExampleCall, GuardrailConfig, PipelineLock, PrefilterOverrides, PrivateTerms,
+    Rule, RuleExamples, ToolInputLimit, TreeGate, VisibilityFile,
 };
 
 #[derive(Default)]
@@ -82,6 +82,7 @@ pub fn schema() -> Value {
         "privateTerms": names_of::<PrivateTerms>(),
         "visibilityFile": names_of::<VisibilityFile>(),
         "pipelineLock": names_of::<PipelineLock>(),
+        "treeGate": names_of::<TreeGate>(),
         "actions": actions,
     })
 }

@@ -172,6 +172,19 @@ let
       surfaces = [ "(^|/)action\\.ya?ml$" ];
       locks = [ "\\.test\\.[^/]+$" ];
       reference = "fixture/rule.md";
+      treeGates = [
+        {
+          name = "fixture-gate";
+          repos = [ "^acme/actions$" ];
+          program = "gate/run.b";
+          paths = [ "(^|/)action\\.ya?ml$" ];
+          command = [
+            "blue"
+            "run"
+          ];
+          refuse = "^CYCLE ";
+        }
+      ];
     };
     hooks = {
       PreToolUse = [
@@ -263,6 +276,7 @@ let
     privateTerms = builtins.attrNames r.yaml.privateTerms;
     visibilityFile = keysOf r.yaml.privateTerms.visibilityFiles;
     pipelineLock = builtins.attrNames r.yaml.pipelineLock;
+    treeGate = keysOf r.yaml.pipelineLock.treeGates;
     actions = lib.unique (lib.concatMap (map (a: a.action)) (lib.attrValues r.yaml.hooks));
   };
 
@@ -280,6 +294,7 @@ let
     privateTerms = builtins.attrNames t.privateTerms;
     visibilityFile = builtins.attrNames t.visibilityFile;
     pipelineLock = builtins.attrNames t.pipelineLock;
+    treeGate = builtins.attrNames t.treeGate;
     inherit (t) actions;
   };
 

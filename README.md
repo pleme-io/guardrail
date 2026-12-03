@@ -320,6 +320,23 @@ pipelineLock:
 It is off by default, and with no `repos` it never blocks. Any read failure
 passes.
 
+`treeGates` run a repo's own gate program on the tree the commit would make,
+whatever its `Red:` line says. When a staged path matches `paths`, every
+tracked match is exported from the index (the work tree for `-a`) to
+`$INPUT_ROOT`, and `command` (default `blue run`) runs `program` from the repo
+top. A failing run blocks only when an output line matches `refuse`, and the
+block names those lines. A repo without the program, a spawn failure or a run
+over 30 s passes.
+
+```yaml
+  treeGates:
+    - name: composite-graph-lint
+      repos: ['^acme/actions$']
+      program: composite-graph-lint/run.b
+      paths: ['(^|/)action\.ya?ml$']
+      refuse: '^(CYCLE|TOO DEEP) '
+```
+
 ---
 
 ## Performance
