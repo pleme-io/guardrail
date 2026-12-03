@@ -7,6 +7,7 @@ on:
 
 jobs:
   build:
+    if: ${{ vars.PLEME_RUNNER_CARGO == 'on' }}
     name: ${{ matrix.slug }}
     runs-on: ${{ matrix.runner }}
     strategy:
