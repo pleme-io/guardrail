@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "cargo_lock_sha256": "14fd9bb29af04b27fe0bf6338786952b385902ced1a9015e84d1101f29e9cca4",
+  "cargo_lock_sha256": "45b78c009e3094e739cdbc173ae65c613e110ec59754d3f9e34e900e06aa18a0",
   "manifest_sha256": {
-    "Cargo.toml": "8268a8f94da252086f0ccc7f9644b379edc835559a09e95a51bc0d58559bce86"
+    "Cargo.toml": "a06c021e90ee61609913662c7b51dd459fd3ee8d31852f7f874ac7bf31b50c21"
   },
   "target_resolves": {
     "base": {
@@ -26,11 +26,11 @@
           "std"
         ]
       },
-      "anstream-1.0.0": {
+      "anstream-1.0.1": {
         "runtime_dependencies": [
           {
             "name": "anstyle",
-            "package_key": "anstyle-1.0.14",
+            "package_key": "anstyle-1.0.15",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -40,7 +40,7 @@
           },
           {
             "name": "anstyle_parse",
-            "package_key": "anstyle-parse-1.0.0",
+            "package_key": "anstyle-parse-1.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -50,7 +50,7 @@
           },
           {
             "name": "anstyle_query",
-            "package_key": "anstyle-query-1.1.5",
+            "package_key": "anstyle-query-1.1.6",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -60,7 +60,7 @@
           },
           {
             "name": "colorchoice",
-            "package_key": "colorchoice-1.0.5",
+            "package_key": "colorchoice-1.0.6",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -96,7 +96,7 @@
           "wincon"
         ]
       },
-      "anstyle-1.0.14": {
+      "anstyle-1.0.15": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -104,7 +104,7 @@
           "std"
         ]
       },
-      "anstyle-parse-1.0.0": {
+      "anstyle-parse-1.0.1": {
         "runtime_dependencies": [
           {
             "name": "utf8parse",
@@ -123,12 +123,12 @@
           "utf8"
         ]
       },
-      "anstyle-query-1.1.5": {
+      "anstyle-query-1.1.6": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
       },
-      "anyhow-1.0.104": {
+      "anyhow-1.0.105": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -140,7 +140,7 @@
         "runtime_dependencies": [
           {
             "name": "anstyle",
-            "package_key": "anstyle-1.0.14",
+            "package_key": "anstyle-1.0.15",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -270,11 +270,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "clap-4.6.8": {
+      "clap-4.6.10": {
         "runtime_dependencies": [
           {
             "name": "clap_builder",
-            "package_key": "clap_builder-4.6.7",
+            "package_key": "clap_builder-4.6.10",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -284,7 +284,7 @@
           },
           {
             "name": "clap_derive",
-            "package_key": "clap_derive-4.6.8",
+            "package_key": "clap_derive-4.6.9",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -305,11 +305,11 @@
           "usage"
         ]
       },
-      "clap_builder-4.6.7": {
+      "clap_builder-4.6.10": {
         "runtime_dependencies": [
           {
             "name": "anstream",
-            "package_key": "anstream-1.0.0",
+            "package_key": "anstream-1.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -319,7 +319,7 @@
           },
           {
             "name": "anstyle",
-            "package_key": "anstyle-1.0.14",
+            "package_key": "anstyle-1.0.15",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -358,7 +358,7 @@
           "usage"
         ]
       },
-      "clap_derive-4.6.8": {
+      "clap_derive-4.6.9": {
         "runtime_dependencies": [
           {
             "name": "heck",
@@ -413,7 +413,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "colorchoice-1.0.5": {
+      "colorchoice-1.0.6": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
@@ -653,11 +653,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "guardrail-0.1.30": {
+      "guardrail-0.1.31": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
-            "package_key": "anyhow-1.0.104",
+            "package_key": "anyhow-1.0.105",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -667,7 +667,7 @@
           },
           {
             "name": "clap",
-            "package_key": "clap-4.6.8",
+            "package_key": "clap-4.6.10",
             "kind": "normal",
             "features": [
               "derive"
@@ -751,7 +751,7 @@
           },
           {
             "name": "sha2",
-            "package_key": "sha2-0.11.1",
+            "package_key": "sha2-0.11.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -763,7 +763,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "hashbrown-0.17.1": {
+      "hashbrown-0.17.2": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
@@ -882,7 +882,7 @@
           },
           {
             "name": "hashbrown",
-            "package_key": "hashbrown-0.17.1",
+            "package_key": "hashbrown-0.17.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -964,7 +964,7 @@
         "runtime_dependencies": [
           {
             "name": "anstyle",
-            "package_key": "anstyle-1.0.14",
+            "package_key": "anstyle-1.0.15",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1447,7 +1447,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "sha2-0.11.1": {
+      "sha2-0.11.3": {
         "runtime_dependencies": [
           {
             "name": "cfg_if",
@@ -2477,19 +2477,19 @@
     "aho-corasick-1.1.5": {
       "edition": "2021"
     },
-    "anstream-1.0.0": {
+    "anstream-1.0.1": {
       "edition": "2021"
     },
-    "anstyle-1.0.14": {
+    "anstyle-1.0.15": {
       "edition": "2021"
     },
-    "anstyle-parse-1.0.0": {
+    "anstyle-parse-1.0.1": {
       "edition": "2021"
     },
-    "anstyle-query-1.1.5": {
+    "anstyle-query-1.1.6": {
       "edition": "2021"
     },
-    "anyhow-1.0.104": {
+    "anyhow-1.0.105": {
       "edition": "2021",
       "build_script": "build.rs"
     },
@@ -2518,7 +2518,7 @@
     "cfg-if-1.0.5": {
       "edition": "2018"
     },
-    "clap-4.6.8": {
+    "clap-4.6.10": {
       "edition": "2024",
       "binaries": [
         {
@@ -2527,17 +2527,17 @@
         }
       ]
     },
-    "clap_builder-4.6.7": {
+    "clap_builder-4.6.10": {
       "edition": "2024"
     },
-    "clap_derive-4.6.8": {
+    "clap_derive-4.6.9": {
       "edition": "2024",
       "proc_macro": true
     },
     "clap_lex-1.1.2": {
       "edition": "2024"
     },
-    "colorchoice-1.0.5": {
+    "colorchoice-1.0.6": {
       "edition": "2021"
     },
     "const-oid-0.10.3": {
@@ -2571,7 +2571,7 @@
       "edition": "2024",
       "build_script": "build.rs"
     },
-    "guardrail-0.1.30": {
+    "guardrail-0.1.31": {
       "edition": "2024",
       "lib_target": {
         "name": "guardrail",
@@ -2584,7 +2584,7 @@
         }
       ]
     },
-    "hashbrown-0.17.1": {
+    "hashbrown-0.17.2": {
       "edition": "2024"
     },
     "hayai-0.1.4": {
@@ -2683,7 +2683,7 @@
     "serde_norway-0.9.42": {
       "edition": "2021"
     },
-    "sha2-0.11.1": {
+    "sha2-0.11.3": {
       "edition": "2024"
     },
     "strsim-0.11.1": {
