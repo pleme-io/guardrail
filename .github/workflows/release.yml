@@ -49,9 +49,12 @@ jobs:
           path: dist/guardrail-${{ matrix.slug }}*
           retention-days: 90
 
+  resolve:
+    uses: pleme-io/substrate/.github/workflows/runner-resolve.yml@main
+
   publish:
-    needs: build
-    runs-on: ubuntu-latest
+    needs: [build, resolve]
+    runs-on: ${{ needs.resolve.outputs.runner }}
     permissions:
       contents: write
     steps:
